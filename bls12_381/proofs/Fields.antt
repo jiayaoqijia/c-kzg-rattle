@@ -1,0 +1,97 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The products of the three fields, as numbers.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Fields ⦃this_target : ThisTarget⦄ where
+
+use Rattle.bls12_381.crate.needs as needs
+from Rattle.bls12_381.crate.proofs.Limbs use below6
+from Rattle.bls12_381.crate.proofs.Numbers use difference-number, product-number, sum-number, undo-p, undo-q
+from Rattle.bls12_381.specs use p, q, unradix-p, unradix-q, value
+from RattleGenerated.Prelude use Bool, cond, false, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌
+from native.Nat use mul-le-mul
+from std.Path use ap, ◌∙◌
+
+pub fp-impl-FpLaws-for-Fp-mul-returns {𝓁} : needs.fp-impl-FpLaws-for-Fp-mul-returns-goal {𝓁}
+fp-impl-FpLaws-for-Fp-mul-returns known small =
+    let a = value known.args.a.now.field-0 in
+    let b = value known.args.b.now.field-0 in
+    let r = value known.sum_of_products.result in
+    let in-b = below6 known.args.b.now.field-0 known.ranges.b-field-0-length known.ranges.b-field-0-items in
+    let most-a : a ≤ p - 1 = omega only small in
+    let most-b : b ≤ 2 ^ 384 = omega only in-b in
+    let most : a * b ≤ (p - 1) * 2 ^ 384 = mul-le-mul most-a most-b in
+    let (in-r, is) = known.sum_of_products.ensures.value (omega only small) (omega only most) in
+    (in-r, product-number p (2 ^ 384) unradix-p r a b undo-p (is ∙ ap (λ it. it % p) (omega only)))
+
+pub fp-impl-FpLaws-for-Fp-loose_neg-returns {𝓁} : needs.fp-impl-FpLaws-for-Fp-loose_neg-returns-goal {𝓁}
+fp-impl-FpLaws-for-Fp-loose_neg-returns known small =
+    no-borrow known.raw_sub.result.1 (value known.raw_sub.result.0) (value known.args.a.now.field-0)
+      (below6 known.raw_sub.result.0 known.raw_sub.range-field-0-length known.raw_sub.range-field-0-items)
+      known.raw_sub.ensures.value small
+  where
+    no-borrow : (borrow : Bool) (r a : ℕ) → r < 2 ^ 384 → r + a ≡ p + cond borrow (2 ^ 384) 0 → a ≤ p → r + a ≡ p
+    no-borrow true r a in-r is in-a = absurd omega
+    no-borrow false r a in-r is in-a = omega
+
+pub fr-impl-FrLaws-for-Fr-mul-returns {𝓁} : needs.fr-impl-FrLaws-for-Fr-mul-returns-goal {𝓁}
+fr-impl-FrLaws-for-Fr-mul-returns known small =
+    let (in-r, is) = known.mul.ensures.value small in
+    (in-r, product-number q (2 ^ 256) unradix-q (value known.mul.result) (value known.args.a.now.field-0)
+      (value known.args.b.now.field-0) undo-q is)
+
+pub fp2-impl-Fp2Laws-for-Fp2-mul-returns {𝓁} : needs.fp2-impl-Fp2Laws-for-Fp2-mul-returns-goal {𝓁}
+fp2-impl-Fp2Laws-for-Fp2-mul-returns known small-a small-b =
+    let a0 = value known.args.a.now.c0.field-0 in
+    let a1 = value known.args.a.now.c1.field-0 in
+    let b0 = value known.args.b.now.c0.field-0 in
+    let b1 = value known.args.b.now.c1.field-0 in
+    let n = value known.loose_neg-minus.result.field-0 in
+    let r0 = value known.sum_of_products.result in
+    let r1 = value known.sum_of_products-2.result in
+    let minus : n + a1 ≡ p = known.loose_neg-minus.ensures.value (omega only small-a) in
+    let most-a0 : a0 ≤ p = omega only small-a in
+    let most-a1 : a1 ≤ p = omega only small-a in
+    let most-b0 : b0 ≤ p = omega only small-b in
+    let most-b1 : b1 ≤ p = omega only small-b in
+    let most-n : n ≤ p = omega only minus in
+    let (in-r0, is-r0) = known.sum_of_products.ensures.value (omega only (most-a0, most-n))
+        (omega only (mul-le-mul most-a0 most-b0, mul-le-mul most-n most-b1)) in
+    let (in-r1, is-r1) = known.sum_of_products-2.ensures.value (omega only (most-a0, most-a1))
+        (omega only (mul-le-mul most-a0 most-b1, mul-le-mul most-a1 most-b0)) in
+    ((in-r0, in-r1),
+      difference-number p (2 ^ 384) unradix-p r0 (a0 * b0 + n * b1) a0 b0 a1 b1 b1 undo-p
+        (is-r0 ∙ ap (λ it. it % p) (omega only)) (omega only (ap (λ it. it * b1) minus)),
+      sum-number p (2 ^ 384) unradix-p r1 a0 b1 a1 b0 undo-p (is-r1 ∙ ap (λ it. it % p) (omega only)))
+
+pub fp2-impl-Fp2Laws-for-Fp2-square-returns {𝓁} : needs.fp2-impl-Fp2Laws-for-Fp2-square-returns-goal {𝓁}
+fp2-impl-Fp2Laws-for-Fp2-square-returns known small =
+    let a0 = value known.args.a.now.c0.field-0 in
+    let a1 = value known.args.a.now.c1.field-0 in
+    let n = value known.loose_neg-minus.result.field-0 in
+    let s = value known.loose_add-sum.result.field-0 in
+    let d = value known.loose_add-difference.result.field-0 in
+    let t = value known.loose_add-twice.result.field-0 in
+    let r0 = value known.sum_of_products.result in
+    let r1 = value known.sum_of_products-2.result in
+    let minus : n + a1 ≡ p = known.loose_neg-minus.ensures.value (omega only small) in
+    let sum : s ≡ a0 + a1 = known.loose_add-sum.ensures.value (omega only small) in
+    let difference : d ≡ a0 + n = known.loose_add-difference.ensures.value (omega only (small, minus)) in
+    let twice : t ≡ a0 + a0 = known.loose_add-twice.ensures.value (omega only small) in
+    let most-s : s ≤ 2 * p = omega only (sum, small) in
+    let most-d : d ≤ 2 * p = omega only (difference, small, minus) in
+    let most-t : t ≤ 2 * p = omega only (twice, small) in
+    let most-a1 : a1 ≤ p = omega only small in
+    let (in-r0, is-r0) = known.sum_of_products.ensures.value (omega only most-s)
+        (omega only (mul-le-mul most-s most-d)) in
+    let (in-r1, is-r1) = known.sum_of_products-2.ensures.value (omega only most-t)
+        (omega only (mul-le-mul most-t most-a1)) in
+    let two : r1 * 2 ^ 384 % p ≡ (a0 * a1 + a0 * a1) % p =
+      is-r1 ∙ ap (λ it. it % p) (omega only (ap (λ it. it * a1) twice)) in
+    ((in-r0, in-r1),
+      difference-number p (2 ^ 384) unradix-p r0 (s * d) a0 a0 a1 a1 (a0 + a1) undo-p
+        (is-r0 ∙ ap (λ it. it % p) (omega only))
+        (omega only (ap (λ it. it * d) sum, ap (λ it. (a0 + a1) * it) difference, ap (λ it. (a0 + a1) * it) minus)),
+      sum-number p (2 ^ 384) unradix-p r1 a0 a1 a0 a1 undo-p two ∙ ap (λ it. it % p) (omega only))

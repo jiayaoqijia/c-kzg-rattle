@@ -1,0 +1,15 @@
+{
+  "name": "c-kzg-rattle",
+  "owner": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "description": "Use c-kzg-rattle, KZG commitments to Ethereum's blobs and cells for Rattle: proved never to panic, field arithmetic proved, all other results tested.",
+  "plugins": [
+    {
+      "name": "c-kzg-rattle",
+      "source": "./",
+      "description": "Use c-kzg-rattle, KZG commitments to Ethereum's blobs and cells for Rattle: proved never to panic, field arithmetic proved, all other results tested."
+    }
+  ]
+}

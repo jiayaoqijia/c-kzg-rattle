@@ -1,0 +1,102 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- A row of a long multiplication: two chains of carries, whose tops fit.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Rows ⦃this_target : ThisTarget⦄ where
+
+from Rattle.bls12_381.crate.needs use
+    limbs-impl-Rows-for-Limbs-add_row4-returns-goal, limbs-impl-Rows-for-Limbs-add_row6-returns-goal
+from Rattle.bls12_381.crate.proofs.Limbs use below4, below6, number4, number6, value4, value6
+from Rattle.bls12_381.specs use value
+from RattleGenerated.Prelude use Bool, List, cond, false, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌
+from native.Nat use mod-eq_of_lt, mul-le-mul
+from std.Path use ap, ◌∙◌
+
+-- A carry as a number.
+abbrev pub one : Bool → ℕ
+one carry = cond carry 1 0
+
+carried : {s x y : ℕ} {out in_ : Bool}
+    → s + cond out (2 ^ 64) 0 ≡ x + y + cond in_ 1 0
+    → s + 2 ^ 64 * one out ≡ x + y + one in_
+carried {out = true} is = omega only is
+carried {out = false} is = omega only is
+
+pub limbs-impl-Rows-for-Limbs-add_row6-returns {𝓁} : limbs-impl-Rows-for-Limbs-add_row6-returns-goal {𝓁}
+limbs-impl-Rows-for-Limbs-add_row6-returns known =
+    let is-t = value6 known.args.t.now known.element-t.value known.element-t-2.value known.element-t-3.value
+        known.element-t-4.value known.element-t-5.value known.element-t-6.value known.ranges.t-length
+        known.element-t.is known.element-t-2.is known.element-t-3.is known.element-t-4.is known.element-t-5.is
+        known.element-t-6.is in
+    let is-a = value6 known.args.a.now known.element-a.value known.element-a-2.value known.element-a-3.value
+        known.element-a-4.value known.element-a-5.value known.element-a-6.value known.ranges.a-length
+        known.element-a.is known.element-a-2.is known.element-a-3.is known.element-a-4.is known.element-a-5.is
+        known.element-a-6.is in
+    let product : number6 known.wide-p0.result.0 known.carrying_add-p1.result.0 known.carrying_add-p2.result.0
+        known.carrying_add-p3.result.0 known.carrying_add-p4.result.0 known.carrying_add-p5.result.0 + 2 ^ 384 *
+        (known.wide-l5.result.1 + one known.carrying_add-p5.result.1) ≡ value known.args.a.now * known.args.w =
+      omega only (known.wide-p0.ensures.value, known.wide-l1.ensures.value, known.wide-l2.ensures.value,
+          known.wide-l3.ensures.value, known.wide-l4.ensures.value, known.wide-l5.ensures.value, carried {in_ = false}
+          known.carrying_add-p1.ensures.value, carried known.carrying_add-p2.ensures.value, carried
+          known.carrying_add-p3.ensures.value, carried known.carrying_add-p4.ensures.value, carried
+          known.carrying_add-p5.ensures.value, ap (λ it. it * known.args.w) is-a) in
+    let sum : number6 known.carrying_add-s0.result.0 known.carrying_add-s1.result.0 known.carrying_add-s2.result.0
+        known.carrying_add-s3.result.0 known.carrying_add-s4.result.0 known.carrying_add-s5.result.0 + 2 ^ 384 * one
+        known.carrying_add-s5.result.1 ≡ value known.args.t.now + number6 known.wide-p0.result.0
+        known.carrying_add-p1.result.0 known.carrying_add-p2.result.0 known.carrying_add-p3.result.0
+        known.carrying_add-p4.result.0 known.carrying_add-p5.result.0 =
+      omega only (carried {in_ = false} known.carrying_add-s0.ensures.value, carried known.carrying_add-s1.ensures.value, carried
+          known.carrying_add-s2.ensures.value, carried known.carrying_add-s3.ensures.value, carried
+          known.carrying_add-s4.ensures.value, carried known.carrying_add-s5.ensures.value, is-t) in
+    let in-t = below6 known.args.t.now known.ranges.t-length known.ranges.t-items in
+    let in-a = below6 known.args.a.now known.ranges.a-length known.ranges.a-items in
+    let most-a : value known.args.a.now ≤ 2 ^ 384 - 1 = omega only in-a in
+    let most-w : known.args.w ≤ 2 ^ 64 - 1 = omega only known.ranges.w in
+    let small : value known.args.a.now * known.args.w ≤ (2 ^ 384 - 1) * (2 ^ 64 - 1) = mul-le-mul most-a most-w in
+    let fits : known.wide-l5.result.1 + one known.carrying_add-p5.result.1 + one known.carrying_add-s5.result.1 < 2
+        ^ 64 = omega only (product, sum, in-t, small) in
+    let first : known.wrapping_add-p6.result ≡ known.wide-l5.result.1 + one known.carrying_add-p5.result.1 =
+      known.wrapping_add-p6.ensures.value ∙ mod-eq_of_lt (omega only fits) in
+    let last : known.wrapping_add.result ≡ known.wide-l5.result.1 + one known.carrying_add-p5.result.1 + one
+        known.carrying_add-s5.result.1 =
+      known.wrapping_add.ensures.value ∙ ap (λ it. (it + one known.carrying_add-s5.result.1) % 2 ^ 64) first ∙
+          mod-eq_of_lt fits in
+    omega only (product, sum, last)
+
+pub limbs-impl-Rows-for-Limbs-add_row4-returns {𝓁} : limbs-impl-Rows-for-Limbs-add_row4-returns-goal {𝓁}
+limbs-impl-Rows-for-Limbs-add_row4-returns known =
+    let is-t = value4 known.args.t.now known.element-t.value known.element-t-2.value known.element-t-3.value
+        known.element-t-4.value known.ranges.t-length known.element-t.is known.element-t-2.is known.element-t-3.is
+        known.element-t-4.is in
+    let is-a = value4 known.args.a.now known.element-a.value known.element-a-2.value known.element-a-3.value
+        known.element-a-4.value known.ranges.a-length known.element-a.is known.element-a-2.is known.element-a-3.is
+        known.element-a-4.is in
+    let product : number4 known.wide-p0.result.0 known.carrying_add-p1.result.0 known.carrying_add-p2.result.0
+        known.carrying_add-p3.result.0 + 2 ^ 256 * (known.wide-l3.result.1 + one known.carrying_add-p3.result.1) ≡
+        value known.args.a.now * known.args.w =
+      omega only (known.wide-p0.ensures.value, known.wide-l1.ensures.value, known.wide-l2.ensures.value,
+          known.wide-l3.ensures.value, carried {in_ = false} known.carrying_add-p1.ensures.value, carried
+          known.carrying_add-p2.ensures.value, carried known.carrying_add-p3.ensures.value, ap (λ it. it *
+          known.args.w) is-a) in
+    let sum : number4 known.carrying_add-s0.result.0 known.carrying_add-s1.result.0 known.carrying_add-s2.result.0
+        known.carrying_add-s3.result.0 + 2 ^ 256 * one known.carrying_add-s3.result.1 ≡ value known.args.t.now +
+        number4 known.wide-p0.result.0 known.carrying_add-p1.result.0 known.carrying_add-p2.result.0
+        known.carrying_add-p3.result.0 =
+      omega only (carried {in_ = false} known.carrying_add-s0.ensures.value, carried known.carrying_add-s1.ensures.value, carried
+          known.carrying_add-s2.ensures.value, carried known.carrying_add-s3.ensures.value, is-t) in
+    let in-t = below4 known.args.t.now known.ranges.t-length known.ranges.t-items in
+    let in-a = below4 known.args.a.now known.ranges.a-length known.ranges.a-items in
+    let most-a : value known.args.a.now ≤ 2 ^ 256 - 1 = omega only in-a in
+    let most-w : known.args.w ≤ 2 ^ 64 - 1 = omega only known.ranges.w in
+    let small : value known.args.a.now * known.args.w ≤ (2 ^ 256 - 1) * (2 ^ 64 - 1) = mul-le-mul most-a most-w in
+    let fits : known.wide-l3.result.1 + one known.carrying_add-p3.result.1 + one known.carrying_add-s3.result.1 < 2
+        ^ 64 = omega only (product, sum, in-t, small) in
+    let first : known.wrapping_add-p4.result ≡ known.wide-l3.result.1 + one known.carrying_add-p3.result.1 =
+      known.wrapping_add-p4.ensures.value ∙ mod-eq_of_lt (omega only fits) in
+    let last : known.wrapping_add.result ≡ known.wide-l3.result.1 + one known.carrying_add-p3.result.1 + one
+        known.carrying_add-s3.result.1 =
+      known.wrapping_add.ensures.value ∙ ap (λ it. (it + one known.carrying_add-s3.result.1) % 2 ^ 64) first ∙
+          mod-eq_of_lt fits in
+    omega only (product, sum, last)

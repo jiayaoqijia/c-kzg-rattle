@@ -1,0 +1,16 @@
+# The same work as in `bench`, by the Rust crate. It is a workspace of its own.
+[package]
+name = "bench-rust"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+c-kzg = "=2.1.8"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[workspace]

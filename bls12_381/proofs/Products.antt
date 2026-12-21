@@ -1,0 +1,139 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Montgomery's multiplication in the base field, for a sum of products.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Products ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc
+use Rattle.bls12_381.crate.needs as needs
+from Rattle.bls12_381.crate.proofs.Limbs use below6, value6
+from Rattle.bls12_381.crate.proofs.Rounds use
+    after-reduction, before-reduction, digit, digit-is, part, part-bound, part-next, part-whole, part-zero, reduced,
+    row, row-bound, row-next, row-part, weight, weight-next, weight-pos, weight-six, weight-zero
+from Rattle.bls12_381.specs use limbs, p, products, total, value
+from RattleGenerated.Prelude use List, Some, [], length, take, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?, replicate, take_of_length-le
+from native.Nat use le_trans, mod-eq_of_lt, mul-le-mul_left
+from std.Option use some_inj
+from std.Path use ap, ◌∙◌
+
+pub fp-impl-FpLimbs-for-Fp-sum_of_products-loop-i-init {𝓁} :
+    needs.fp-impl-FpLimbs-for-Fp-sum_of_products-loop-i-init-goal {𝓁}
+unfolding replicate
+fp-impl-FpLimbs-for-Fp-sum_of_products-loop-i-init generics known =
+    (omega only, λ small. (0, weight-pos 0, omega only (part-zero known.args.a known.args.b)))
+
+pub fp-impl-FpLimbs-for-Fp-sum_of_products-loop-k-init {𝓁} :
+    needs.fp-impl-FpLimbs-for-Fp-sum_of_products-loop-k-init-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-sum_of_products-loop-k-init generics known =
+    (known.loop-i-test.is, omega only, λ small.
+      let (m, in-m, so-far) = known.loop-i.invariant.1 small in
+      (m, in-m, omega only so-far))
+
+pub fp-impl-FpLimbs-for-Fp-sum_of_products-loop-k-preserved {𝓁} :
+    needs.fp-impl-FpLimbs-for-Fp-sum_of_products-loop-k-preserved-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-sum_of_products-loop-k-preserved generics known =
+    let a = known.args.a in
+    let b = known.args.b in
+    let i = known.loop-i.i in
+    let k = known.loop-k.k in
+    let w = weight i in
+    let (inside, _, sums) = known.loop-k.invariant in
+    let next : known.k.result ≡ suc k = omega only known.k.is in
+    let rest = known.add_row6-low.result.1 in
+    let r5 = known.element-rest-6.value in
+    let x = value known.element-a.value.now.field-0 in
+    let y = known.element-b-field-0.value in
+    let is-rest = value6 rest known.element-rest.value known.element-rest-2.value known.element-rest-3.value
+        known.element-rest-4.value known.element-rest-5.value r5 known.add_row6-low.range-field-1-length
+        known.element-rest.is known.element-rest-2.is known.element-rest-3.is known.element-rest-4.is
+        known.element-rest-5.is known.element-rest-6.is in
+    (inside, omega only (next, known.loop-k-test.is), λ small.
+      let (m, in-m, so-far) = sums small in
+      let t = value (known.add_row6-low.result.0 ∷ known.element-rest.value ∷ known.element-rest-2.value
+            ∷ known.element-rest-3.value ∷ known.element-rest-4.value ∷ known.element-rest-5.value ∷ []) in
+      let added : t + 2 ^ 384 * r5 ≡ value known.loop-k.t + x * y =
+        omega only (known.add_row6-low.ensures.value, is-rest) in
+      let rows : row (take known.k.result a) (take known.k.result b) i ≡ row (take k a) (take k b) i + x * y =
+        ap (λ n. row (take n a) (take n b) i) next
+        ∙ row-next a b k i known.element-a.is known.element-b.is
+        ∙ ap (λ it. row (take k a) (take k b) i + x * it)
+          (digit-is (limbs known.element-b.value) i known.element-b-field-0.is) in
+      let all : (t + 2 ^ 384 * (known.loop-k.top + r5)) * w
+          ≡ part a b i + row (take known.k.result a) (take known.k.result b) i * w + m * p =
+        omega only (so-far, ap (λ it. it * w) added, ap (λ it. it * w) rows) in
+      let bound = before-reduction (t + 2 ^ 384 * (known.loop-k.top + r5)) w (part a b i)
+          (row (take known.k.result a) (take known.k.result b) i) m (total a) all
+          (part-bound a b i known.ranges.b-items-field-0-items)
+          (le_trans (row-part a b known.k.result i) (row-bound a b i known.ranges.b-items-field-0-items)) in-m small in
+      let top : known.wrapping_add-top.result ≡ known.loop-k.top + r5 =
+        known.wrapping_add-top.ensures.value ∙ mod-eq_of_lt (omega only bound) in
+      (m, in-m, ap (λ it. (t + 2 ^ 384 * it) * w) top ∙ all))
+
+pub fp-impl-FpLimbs-for-Fp-sum_of_products-loop-i-preserved {𝓁} :
+    needs.fp-impl-FpLimbs-for-Fp-sum_of_products-loop-i-preserved-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-sum_of_products-loop-i-preserved generics known =
+    let a = known.args.a in
+    let b = known.args.b in
+    let i = known.loop-i.i in
+    let k = known.loop-k.k in
+    let w = weight i in
+    let (inside, _, sums) = known.loop-k.invariant in
+    let next : known.i.result ≡ suc i = omega only known.i.is in
+    let rest = known.add_row6-rest.result.1 in
+    let r5 = known.element-rest-6.value in
+    let top = known.loop-k.top in
+    let s = known.wrapping_mul-scale.result in
+    let is-rest = value6 rest known.element-rest.value known.element-rest-2.value known.element-rest-3.value
+        known.element-rest-4.value known.element-rest-5.value r5 known.add_row6-rest.range-field-1-length
+        known.element-rest.is known.element-rest-2.is known.element-rest-3.is known.element-rest-4.is
+        known.element-rest-5.is known.element-rest-6.is in
+    let clean : known.add_row6-rest.result.0 ≡ 0 =
+      omega only (known.add_row6-rest.ensures.value, known.add_row6-rest.range-field-0,
+        known.wrapping_mul-scale.ensures.value, first-limb known.loop-k.t known.ranges-loop-k.t-length known.element-t.is) in
+    (omega only (next, inside), λ small.
+      let (m, in-m, so-far) = sums small in
+      let t = value rest + 2 ^ 320 * top in
+      let whole : row (take k a) (take k b) i ≡ row a b i =
+        ap (λ xs. row xs (take k b) i) (take_of_length-le a (omega only (known.ranges.a-length, known.loop-k-test.is)))
+        ∙ ap (λ ys. row a ys i) (take_of_length-le b (omega only (known.ranges.b-length, known.loop-k-test.is))) in
+      let shifted : 2 ^ 64 * t ≡ value known.loop-k.t + 2 ^ 384 * top + p * s =
+        omega only (known.add_row6-rest.ensures.value, clean) in
+      let place : weight known.i.result ≡ 2 ^ 64 * w = ap weight known.i.is ∙ weight-next i in
+      let parts : part a b known.i.result ≡ part a b i + row a b i * w =
+        ap (part a b) next ∙ part-next a b i in
+      let all : t * weight known.i.result ≡ part a b known.i.result + (m + w * s) * p =
+        omega only (so-far, parts, ap (λ it. t * it) place, ap (λ it. it * w) shifted, ap (λ it. it * w) whole) in
+      let in-new : m + w * s < weight known.i.result =
+        omega only (place, in-m, mul-le-mul_left w (up known.wrapping_mul-scale.range)) in
+      let bound = after-reduction t (weight known.i.result) (part a b known.i.result) (m + w * s) (total a) all
+          (part-bound a b known.i.result known.ranges.b-items-field-0-items) in-new small in
+      let last : known.wrapping_add.result ≡ r5 + top =
+        known.wrapping_add.ensures.value ∙ mod-eq_of_lt (omega only (bound, is-rest)) in
+      (m + w * s, in-new, ap (λ it. it * weight known.i.result) (omega only (last, is-rest)) ∙ all))
+  where
+    first-limb : (xs : List ℕ) {x : ℕ} → length xs ≡ 6 → get_elem? xs 0 ≡ Some x → value xs % 2 ^ 64 ≡ x % 2 ^ 64
+    first-limb [] is e = absurd omega
+    first-limb (y ∷ rest) is e = omega only (some_inj.0 e)
+
+    up : {x n : ℕ} → x < n → x + 1 ≤ n
+    up h = omega only h
+
+pub fp-impl-FpLimbs-for-Fp-sum_of_products-returns {𝓁} :
+    needs.fp-impl-FpLimbs-for-Fp-sum_of_products-returns-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-sum_of_products-returns generics known small-total small-products =
+    let a = known.args.a in
+    let b = known.args.b in
+    let t = value known.loop-i.t in
+    let (inside, sums) = known.loop-i.invariant in
+    let (m, in-m, so-far) = sums small-total in
+    let end : known.loop-i.i ≡ 6 = omega only (inside, known.loop-i-test.is) in
+    let place : weight known.loop-i.i ≡ 2 ^ 384 = ap weight end ∙ weight-six in
+    let parts : part a b known.loop-i.i ≡ products a b =
+      ap (part a b) end ∙ part-whole a b known.ranges.b-items-field-0-length in
+    let all : t * 2 ^ 384 ≡ products a b + m * p =
+      omega only (so-far, ap (λ it. t * it) place, parts) in
+    let result = known.reduce.ensures.value (omega only (all, small-products, in-m, place)) in
+    (omega only result, reduced t (value known.reduce.result) (products a b) m all result)

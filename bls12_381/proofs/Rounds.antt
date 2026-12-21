@@ -1,0 +1,191 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Sums of products, one limb of the second factors at a time. Nothing here mentions the code.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, Some, [], length, refl, take, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from RattleOwnership.References use RefValue
+from Rattle.bls12_381.specs use limbs, p, products, total, value
+from Rattle.bls12_381.types use fp-Fp
+from native.List use get_elem?, take_of_length-le
+from native.Nat use
+    add-mul-mod_self_right, le_of_mul-le-mul_right, lt_of_mul-lt-mul_right, mod-lt, mod-mod, mul-le-mul, mul-le-mul_left,
+    mul-le-mul_right, mul-mod
+from std.Option use some_inj
+from std.Path use ap, sym, ◌∙◌
+
+-- ---- Weights
+
+-- 2^64 to the power of `i`.
+pub weight : ℕ → ℕ
+weight zero = 1
+weight (suc i) = 2 ^ 64 * weight i
+
+pub weight-zero : weight 0 ≡ 1
+unfolding weight
+weight-zero = refl
+
+pub weight-suc : (i : ℕ) → weight (suc i) ≡ 2 ^ 64 * weight i
+unfolding weight
+weight-suc i = refl
+
+pub weight-next : (i : ℕ) → weight (i + 1) ≡ 2 ^ 64 * weight i
+weight-next i = ap weight {x = i + 1} {y = suc i} omega ∙ weight-suc i
+
+pub weight-six : weight 6 ≡ 2 ^ 384
+unfolding weight
+weight-six = refl
+
+pub weight-four : weight 4 ≡ 2 ^ 256
+unfolding weight
+weight-four = refl
+
+pub weight-pos : (i : ℕ) → 0 < weight i
+weight-pos zero = omega only weight-zero
+weight-pos (suc i) = omega only (weight-suc i, weight-pos i)
+
+-- ---- Digits
+
+-- Limb `i`, or zero beyond the end.
+abbrev pub digit : List ℕ → ℕ → ℕ
+digit [] _ = 0
+digit (x ∷ _) zero = x
+digit (_ ∷ rest) (suc i) = digit rest i
+
+abbrev pub AreLimbs : List ℕ → Type 0
+AreLimbs xs = (i item : ℕ) → get_elem? xs i ≡ Some item → item < 2 ^ 64
+
+pub digit-is : (xs : List ℕ) (i : ℕ) {x : ℕ} → get_elem? xs i ≡ Some x → digit xs i ≡ x
+digit-is [] i is = grind_qf
+digit-is (x ∷ _) zero is = some_inj.0 is
+digit-is (_ ∷ rest) (suc i) is = digit-is rest i is
+
+pub digit-below : (xs : List ℕ) (i : ℕ) → AreLimbs xs → digit xs i < 2 ^ 64
+digit-below [] i each = omega
+digit-below (x ∷ _) zero each = each 0 x refl
+digit-below (_ ∷ rest) (suc i) each = digit-below rest i (λ j. each (suc j))
+
+pub value-next : (xs : List ℕ) (i : ℕ) → value (take (suc i) xs) ≡ value (take i xs) + weight i * digit xs i
+value-next [] zero = omega
+value-next [] (suc i) = omega
+value-next (x ∷ rest) zero = omega only (ap (λ it. it * x) weight-zero)
+value-next (x ∷ rest) (suc i) =
+    omega only (value-next rest i, ap (λ it. it * digit rest i) (weight-suc i))
+
+pub value-below : (xs : List ℕ) (i : ℕ) → AreLimbs xs → value (take i xs) < weight i
+value-below xs zero each = weight-pos 0
+value-below [] (suc i) each = weight-pos (suc i)
+value-below (x ∷ rest) (suc i) each =
+    omega only (each 0 x refl, value-below rest i (λ j. each (suc j)), weight-suc i)
+
+-- ---- Sums over pairs
+
+abbrev pub Elements : Type 0
+Elements = List (RefValue fp-Fp)
+
+abbrev pub AllLimbs : Elements → Type 0
+AllLimbs xs = (i : ℕ) (item : RefValue fp-Fp) → get_elem? xs i ≡ Some item → AreLimbs (limbs item)
+
+-- The products with only the lowest `i` limbs of each second factor.
+abbrev pub part : Elements → Elements → ℕ → ℕ
+part [] _ _ = 0
+part (_ ∷ _) [] _ = 0
+part (a ∷ rest) (b ∷ others) i = value (limbs a) * value (take i (limbs b)) + part rest others i
+
+-- The products with only limb `i` of each second factor.
+abbrev pub row : Elements → Elements → ℕ → ℕ
+row [] _ _ = 0
+row (_ ∷ _) [] _ = 0
+row (a ∷ rest) (b ∷ others) i = value (limbs a) * digit (limbs b) i + row rest others i
+
+pub part-zero : (a b : Elements) → part a b 0 ≡ 0
+part-zero [] _ = refl
+part-zero (_ ∷ _) [] = refl
+part-zero (_ ∷ rest) (_ ∷ others) = omega (part-zero rest others)
+
+pub part-next : (a b : Elements) (i : ℕ) → part a b (suc i) ≡ part a b i + row a b i * weight i
+part-next [] _ i = omega
+part-next (_ ∷ _) [] i = omega
+part-next (a ∷ rest) (b ∷ others) i =
+    omega only (ap (λ it. value (limbs a) * it) (value-next (limbs b) i), part-next rest others i)
+
+pub part-whole : (a b : Elements)
+    → ((i : ℕ) (item : RefValue fp-Fp) → get_elem? b i ≡ Some item → length (limbs item) ≡ 6)
+    → part a b 6 ≡ products a b
+part-whole [] _ sizes = refl
+part-whole (_ ∷ _) [] sizes = refl
+part-whole (a ∷ rest) (b ∷ others) sizes =
+    omega only (part-whole rest others (λ i. sizes (suc i)),
+      ap (λ it. value (limbs a) * value it) (take_of_length-le (limbs b) {i = 6} (omega only (sizes 0 b refl))))
+
+pub part-bound : (a b : Elements) (i : ℕ) → AllLimbs b → part a b i ≤ total a * weight i
+part-bound [] _ i each = omega
+part-bound (_ ∷ _) [] i each = omega
+part-bound (a ∷ rest) (b ∷ others) i each =
+    let small : value (take i (limbs b)) ≤ weight i = omega only (value-below (limbs b) i (each 0 b refl)) in
+    omega only (mul-le-mul_left (value (limbs a)) small, part-bound rest others i (λ j. each (suc j)))
+
+pub row-bound : (a b : Elements) (i : ℕ) → AllLimbs b → row a b i ≤ total a * (2 ^ 64 - 1)
+row-bound [] _ i each = omega
+row-bound (_ ∷ _) [] i each = omega
+row-bound (a ∷ rest) (b ∷ others) i each =
+    let small : digit (limbs b) i ≤ 2 ^ 64 - 1 = omega only (digit-below (limbs b) i (each 0 b refl)) in
+    omega only (mul-le-mul_left (value (limbs a)) small, row-bound rest others i (λ j. each (suc j)))
+
+pub row-next : (a b : Elements) (k i : ℕ) {x y : RefValue fp-Fp}
+    → get_elem? a k ≡ Some x
+    → get_elem? b k ≡ Some y
+    → row (take (suc k) a) (take (suc k) b) i ≡ row (take k a) (take k b) i + value (limbs x) * digit (limbs y) i
+row-next [] _ k i at-a at-b = absurd grind_qf
+row-next (_ ∷ _) [] k i at-a at-b = absurd grind_qf
+row-next (a ∷ rest) (b ∷ others) zero i {x} {y} at-a at-b =
+    omega only (ap (λ it. value (limbs it) * digit (limbs b) i) (some_inj.0 at-a),
+      ap (λ it. value (limbs x) * digit (limbs it) i) (some_inj.0 at-b))
+row-next (a ∷ rest) (b ∷ others) (suc k) i at-a at-b = omega only (row-next rest others k i at-a at-b)
+
+pub row-part : (a b : Elements) (k i : ℕ) → row (take k a) (take k b) i ≤ row a b i
+row-part a b zero i = omega
+row-part [] b (suc k) i = omega
+row-part (_ ∷ _) [] (suc k) i = omega
+row-part (a ∷ rest) (b ∷ others) (suc k) i = omega only (row-part rest others k i)
+
+-- ---- Bounds, on plain numbers
+
+-- With `s` for the sum of the first factors, nothing overflows seven limbs before a reduction.
+pub before-reduction : (v w part-i row-i m s : ℕ)
+    → v * w ≡ part-i + row-i * w + m * p
+    → part-i ≤ s * w
+    → row-i ≤ s * (2 ^ 64 - 1)
+    → m < w
+    → s ≤ 8 * p
+    → v ≤ (2 ^ 64 * 8 + 1) * p
+before-reduction v w part-i row-i m s is in-part in-row in-m in-s =
+    let rows = mul-le-mul_right w in-row in
+    let sums = mul-le-mul_right w in-s in
+    le_of_mul-le-mul_right {k = w} (omega only (is, in-part, rows, sums, in-m)) (omega only in-m)
+
+-- Nor six limbs after one.
+pub after-reduction : (t w part-i m s : ℕ)
+    → t * w ≡ part-i + m * p
+    → part-i ≤ s * w
+    → m < w
+    → s ≤ 8 * p
+    → t ≤ 9 * p
+after-reduction t w part-i m s is in-part in-m in-s =
+    let sums = mul-le-mul_right w in-s in
+    le_of_mul-le-mul_right {k = w} (omega only (is, in-part, sums, in-m)) (omega only in-m)
+
+-- What the last reduction leaves is right modulo `p`.
+pub reduced : (t result all m : ℕ)
+    → t * 2 ^ 384 ≡ all + m * p
+    → result ≡ t % p
+    → result * 2 ^ 384 % p ≡ all % p
+reduced t result all m is remainder =
+    ap (λ it. it * 2 ^ 384 % p) remainder
+    ∙ mul-mod (t % p) (2 ^ 384) p
+    ∙ ap (λ it. it * (2 ^ 384 % p) % p) (mod-mod t p)
+    ∙ sym (mul-mod t (2 ^ 384) p)
+    ∙ ap (λ it. it % p) is
+    ∙ add-mul-mod_self_right all m p

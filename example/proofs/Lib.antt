@@ -1,0 +1,11 @@
+-- Copyright 2026 The c-kzg-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- No run of this program panics.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub ruleset default_tactic = (with_elements)

@@ -1,0 +1,12 @@
+{
+  "name": "c-kzg-rattle",
+  "version": "0.1.0",
+  "description": "Use c-kzg-rattle, KZG commitments to Ethereum's blobs and cells for Rattle: proved never to panic, field arithmetic proved, all other results tested.",
+  "author": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/jiayaoqijia/c-kzg-rattle",
+  "repository": "https://github.com/jiayaoqijia/c-kzg-rattle"
+}

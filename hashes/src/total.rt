@@ -1,0 +1,12 @@
+// The crate's root in the builds with proofs, where `lib.rs` can't say this: all
+// functions here end, and none of them panics. The root isn't in the Rust dialect, so
+// that Rattle also shows that nothing here does any IO.
+
+#![total]
+#![targets("x86_64-linux")]
+
+pub mod sha256;
+pub mod wide;
+
+pub use sha256::{Hasher, low_word, sha256, sha256_pair};
+pub use wide::{sha256_blocks, sha256_level, sha256_pairs};

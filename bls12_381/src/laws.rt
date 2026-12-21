@@ -1,0 +1,224 @@
+// Copyright 2026 The bls12_381-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Contracts for the arithmetic on limbs. A `.rs` file can't hold a contract, but a
+// trait's clauses bind every impl, also one in a `.rs` file. So the traits are
+// declared here for the builds with proofs, and once more without clauses in
+// `cargo/laws.rs` for Cargo. The code is in `fp.rs`, and both builds read it.
+
+use crate::fp::Fp;
+use crate::fp2::Fp2;
+use crate::fr::Fr;
+
+/// Rows of a long multiplication.
+pub trait Rows {
+    /// The low and the high half of `a * b`.
+    fn wide(a: u64, b: u64) -> (u64, u64)
+        ensures { result.0 + 2 ^ 64 * result.1 ≡ a * b };
+
+    /// `t + a * w`: the lowest limb, and the six above it.
+    fn add_row6(t: &[u64; 6], a: &[u64; 6], w: u64) -> (u64, [u64; 6])
+        ensures { result.0 + 2 ^ 64 * specs.value result.1 ≡ specs.value t.now + specs.value a.now * w };
+
+    /// `t + a * w`: the lowest limb, and the four above it.
+    fn add_row4(t: &[u64; 4], a: &[u64; 4], w: u64) -> (u64, [u64; 4])
+        ensures { result.0 + 2 ^ 64 * specs.value result.1 ≡ specs.value t.now + specs.value a.now * w };
+}
+
+/// The limbs of the base field.
+pub trait FpLimbs {
+    /// The sum, without its last carry.
+    fn raw_add(a: &[u64; 6], b: &[u64; 6]) -> [u64; 6]
+        ensures { specs.value result ≡ (specs.value a.now + specs.value b.now) % 2 ^ 384 };
+
+    /// The difference, and whether it is below zero.
+    fn raw_sub(a: &[u64; 6], b: &[u64; 6]) -> ([u64; 6], bool)
+        ensures { specs.value result.0 + specs.value b.now ≡ specs.value a.now + cond result.1 (2 ^ 384) 0 };
+
+    /// One of two numbers.
+    fn pick(first: bool, a: &[u64; 6], b: &[u64; 6]) -> [u64; 6]
+        ensures { result ≡ cond first a.now b.now };
+
+    /// Takes `P` off a number below `2 P`, if that leaves at least zero.
+    fn reduce(t: &[u64; 6]) -> [u64; 6]
+        ensures { specs.value t.now < 2 * specs.p → specs.value result ≡ specs.value t.now % specs.p };
+
+    /// The sum modulo `P`.
+    fn add(a: &[u64; 6], b: &[u64; 6]) -> [u64; 6]
+        ensures {
+            specs.value a.now < specs.p → specs.value b.now < specs.p →
+            specs.value result ≡ (specs.value a.now + specs.value b.now) % specs.p
+        };
+
+    /// The difference modulo `P`.
+    fn sub(a: &[u64; 6], b: &[u64; 6]) -> [u64; 6]
+        ensures {
+            specs.value a.now < specs.p → specs.value b.now < specs.p →
+            specs.value result ≡ (specs.value a.now + specs.p - specs.value b.now) % specs.p
+        };
+
+    /// The sum of `a[k] * b[k]`, by Montgomery's multiplication.
+    fn sum_of_products<const N: usize>(a: [&Fp; N], b: [&Fp; N]) -> [u64; 6]
+        ensures {
+            specs.total a ≤ 8 * specs.p → specs.products a b < 2 ^ 384 * specs.p →
+            (specs.value result < specs.p) × (specs.value result * 2 ^ 384 % specs.p ≡ specs.products a b % specs.p)
+        };
+}
+
+/// The base field, as numbers modulo `p`.
+pub trait FpLaws {
+    fn add(a: &Fp, b: &Fp) -> Fp
+        ensures {
+            specs.Reduced a.now → specs.Reduced b.now →
+            specs.Reduced result × specs.Same (specs.number result) (specs.number a.now + specs.number b.now)
+        };
+
+    fn sub(a: &Fp, b: &Fp) -> Fp
+        ensures {
+            specs.Reduced a.now → specs.Reduced b.now →
+            specs.Reduced result × specs.Same (specs.number result + specs.number b.now) (specs.number a.now)
+        };
+
+    /// Right for any limbs of `b`, reduced or not.
+    fn mul(a: &Fp, b: &Fp) -> Fp
+        ensures {
+            specs.Reduced a.now →
+            specs.Reduced result × specs.Same (specs.number result) (specs.number a.now * specs.number b.now)
+        };
+
+    /// The element for a number of 384 bits.
+    fn from_limbs(limbs: &[u64; 6]) -> Fp
+        ensures { specs.Reduced result × specs.Same (specs.number result) (specs.value limbs.now) };
+
+    /// The number that an element stands for.
+    fn to_limbs(a: &Fp) -> [u64; 6]
+        ensures { specs.Reduced a.now → specs.value result ≡ specs.number a.now };
+
+    /// The sum with no reduction.
+    fn loose_add(a: &Fp, b: &Fp) -> Fp
+        ensures {
+            specs.value a.now.field-0 + specs.value b.now.field-0 < 2 ^ 384 →
+            specs.value result.field-0 ≡ specs.value a.now.field-0 + specs.value b.now.field-0
+        };
+
+    /// `p - a`, which is `p` itself for zero.
+    fn loose_neg(a: &Fp) -> Fp
+        ensures {
+            specs.value a.now.field-0 ≤ specs.p →
+            specs.value result.field-0 + specs.value a.now.field-0 ≡ specs.p
+        };
+}
+
+/// The limbs of a scalar.
+pub trait FrLimbs {
+    /// The sum, without its last carry.
+    fn raw_add(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4]
+        ensures { specs.value result ≡ (specs.value a.now + specs.value b.now) % 2 ^ 256 };
+
+    /// The difference, and whether it is below zero.
+    fn raw_sub(a: &[u64; 4], b: &[u64; 4]) -> ([u64; 4], bool)
+        ensures { specs.value result.0 + specs.value b.now ≡ specs.value a.now + cond result.1 (2 ^ 256) 0 };
+
+    /// One of two numbers.
+    fn pick(first: bool, a: &[u64; 4], b: &[u64; 4]) -> [u64; 4]
+        ensures { result ≡ cond first a.now b.now };
+
+    /// Takes `ORDER` off a number below twice that, if that leaves at least zero.
+    fn reduce(t: &[u64; 4]) -> [u64; 4]
+        ensures { specs.value t.now < 2 * specs.q → specs.value result ≡ specs.value t.now % specs.q };
+
+    /// The sum modulo `ORDER`.
+    fn add(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4]
+        ensures {
+            specs.value a.now < specs.q → specs.value b.now < specs.q →
+            specs.value result ≡ (specs.value a.now + specs.value b.now) % specs.q
+        };
+
+    /// The difference modulo `ORDER`.
+    fn sub(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4]
+        ensures {
+            specs.value a.now < specs.q → specs.value b.now < specs.q →
+            specs.value result ≡ (specs.value a.now + specs.q - specs.value b.now) % specs.q
+        };
+
+    /// Montgomery's multiplication.
+    fn mul(a: &[u64; 4], b: &[u64; 4]) -> [u64; 4]
+        ensures {
+            specs.value a.now < specs.q →
+            (specs.value result < specs.q)
+                × (specs.value result * 2 ^ 256 % specs.q ≡ specs.value a.now * specs.value b.now % specs.q)
+        };
+}
+
+/// The scalar field, as numbers modulo `q`.
+pub trait FrLaws {
+    fn add(a: &Fr, b: &Fr) -> Fr
+        ensures {
+            specs.ReducedScalar a.now → specs.ReducedScalar b.now →
+            specs.ReducedScalar result
+                × specs.SameScalar (specs.scalar result) (specs.scalar a.now + specs.scalar b.now)
+        };
+
+    fn sub(a: &Fr, b: &Fr) -> Fr
+        ensures {
+            specs.ReducedScalar a.now → specs.ReducedScalar b.now →
+            specs.ReducedScalar result
+                × specs.SameScalar (specs.scalar result + specs.scalar b.now) (specs.scalar a.now)
+        };
+
+    /// Right for any limbs of `b`, reduced or not.
+    fn mul(a: &Fr, b: &Fr) -> Fr
+        ensures {
+            specs.ReducedScalar a.now →
+            specs.ReducedScalar result
+                × specs.SameScalar (specs.scalar result) (specs.scalar a.now * specs.scalar b.now)
+        };
+
+    /// The element for a number of 256 bits.
+    fn from_limbs(limbs: &[u64; 4]) -> Fr
+        ensures {
+            specs.ReducedScalar result × specs.SameScalar (specs.scalar result) (specs.value limbs.now)
+        };
+
+    /// The number that an element stands for.
+    fn to_limbs(a: &Fr) -> [u64; 4]
+        ensures { specs.ReducedScalar a.now → specs.value result ≡ specs.scalar a.now };
+}
+
+/// The quadratic extension: `c0 + c1 u`, where `u * u` is minus one.
+pub trait Fp2Laws {
+    fn add(a: &Fp2, b: &Fp2) -> Fp2
+        ensures {
+            specs.ReducedPair a.now → specs.ReducedPair b.now →
+            specs.ReducedPair result
+                × specs.Same (specs.number result.c0) (specs.number a.now.c0 + specs.number b.now.c0)
+                × specs.Same (specs.number result.c1) (specs.number a.now.c1 + specs.number b.now.c1)
+        };
+
+    fn sub(a: &Fp2, b: &Fp2) -> Fp2
+        ensures {
+            specs.ReducedPair a.now → specs.ReducedPair b.now →
+            specs.ReducedPair result
+                × specs.Same (specs.number result.c0 + specs.number b.now.c0) (specs.number a.now.c0)
+                × specs.Same (specs.number result.c1 + specs.number b.now.c1) (specs.number a.now.c1)
+        };
+
+    fn mul(a: &Fp2, b: &Fp2) -> Fp2
+        ensures {
+            specs.ReducedPair a.now → specs.ReducedPair b.now →
+            specs.ReducedPair result
+                × specs.Same (specs.number result.c0 + specs.number a.now.c1 * specs.number b.now.c1)
+                    (specs.number a.now.c0 * specs.number b.now.c0)
+                × specs.Same (specs.number result.c1)
+                    (specs.number a.now.c0 * specs.number b.now.c1 + specs.number a.now.c1 * specs.number b.now.c0)
+        };
+
+    fn square(a: &Fp2) -> Fp2
+        ensures {
+            specs.ReducedPair a.now →
+            specs.ReducedPair result
+                × specs.Same (specs.number result.c0 + specs.number a.now.c1 * specs.number a.now.c1)
+                    (specs.number a.now.c0 * specs.number a.now.c0)
+                × specs.Same (specs.number result.c1) (2 * (specs.number a.now.c0 * specs.number a.now.c1))
+        };
+}

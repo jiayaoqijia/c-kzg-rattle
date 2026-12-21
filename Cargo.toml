@@ -1,0 +1,28 @@
+# Lets ordinary Rust projects build and test the same sources with stable rustc.
+# What Cargo builds carries no proof: the proofs are about what Bazel builds from
+# the BUILD.bazel files.
+[workspace]
+resolver = "3"
+members = ["c_kzg", "bls12_381", "hashes", "tests/json", "tests/yaml", "tests/vector_test", "example", "bench"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[profile.release]
+overflow-checks = true
+
+# The code keeps to what Rattle supports and is easy to prove things about, such
+# as plain loops and comparisons.
+[workspace.lints.clippy]
+collapsible_if = "allow"
+large_enum_variant = "allow"
+manual_abs_diff = "allow"
+manual_is_multiple_of = "allow"
+manual_memcpy = "allow"
+manual_range_contains = "allow"
+map_entry = "allow"
+needless_range_loop = "allow"
+too_many_arguments = "allow"

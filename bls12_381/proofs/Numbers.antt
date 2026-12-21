@@ -1,0 +1,66 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- From the limbs of Montgomery's form to the numbers that they stand for. Nothing here mentions the code.
+
+from RattleGenerated.Prelude use refl, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌
+from Rattle.bls12_381.specs use p, q, unradix-p, unradix-q
+from native.Nat use add-mod, add-mul-mod_self_right, mod-mod, mul-mod
+from std.Path use ap, sym, ◌∙◌
+
+pub undo-p : 2 ^ 384 * unradix-p % p ≡ 1 % p
+undo-p = refl
+
+pub undo-q : 2 ^ 256 * unradix-q % q ≡ 1 % q
+undo-q = refl
+
+pub same-mul : (d a a2 b b2 : ℕ) → a % d ≡ a2 % d → b % d ≡ b2 % d → a * b % d ≡ a2 * b2 % d
+same-mul d a a2 b b2 left right =
+    mul-mod a b d ∙ ap (λ it. it * (b % d) % d) left ∙ ap (λ it. a2 % d * it % d) right ∙ sym (mul-mod a2 b2 d)
+
+pub same-add : (d a a2 b b2 : ℕ) → a % d ≡ a2 % d → b % d ≡ b2 % d → (a + b) % d ≡ (a2 + b2) % d
+same-add d a a2 b b2 left right =
+    add-mod a b d ∙ ap (λ it. (it + b % d) % d) left ∙ ap (λ it. (a2 % d + it) % d) right ∙ sym (add-mod a2 b2 d)
+
+-- What stands for `r`, if `r` came out of Montgomery's multiplication as `x`.
+pub undone : (d w u r x : ℕ) → w * u % d ≡ 1 % d → r * w % d ≡ x % d → r * u % d % d ≡ x * (u * u) % d
+undone d w u r x one is =
+    mod-mod (r * u) d
+    ∙ ap (λ it. it % d) {y = r * u * 1} omega
+    ∙ sym (same-mul d (r * u) (r * u) (w * u) 1 refl one)
+    ∙ ap (λ it. it % d) {y = r * w * (u * u)} omega
+    ∙ same-mul d (r * w) x (u * u) (u * u) is refl
+
+-- The product of what `a` and `b` stand for.
+pub both : (d u a b : ℕ) → a * u % d * (b * u % d) % d ≡ a * b * (u * u) % d
+both d u a b = sym (mul-mod (a * u) (b * u) d) ∙ ap (λ it. it % d) {y = a * b * (u * u)} omega
+
+pub product-number : (d w u r a b : ℕ)
+    → w * u % d ≡ 1 % d
+    → r * w % d ≡ a * b % d
+    → r * u % d % d ≡ a * u % d * (b * u % d) % d
+product-number d w u r a b one is = undone d w u r (a * b) one is ∙ sym (both d u a b)
+
+-- A sum of two products.
+pub sum-number : (d w u r a b a2 b2 : ℕ)
+    → w * u % d ≡ 1 % d
+    → r * w % d ≡ (a * b + a2 * b2) % d
+    → r * u % d % d ≡ (a * u % d * (b * u % d) + a2 * u % d * (b2 * u % d)) % d
+sum-number d w u r a b a2 b2 one is =
+    undone d w u r (a * b + a2 * b2) one is
+    ∙ ap (λ it. it % d) {y = a * b * (u * u) + a2 * b2 * (u * u)} omega
+    ∙ sym (same-add d (a * u % d * (b * u % d)) (a * b * (u * u)) (a2 * u % d * (b2 * u % d)) (a2 * b2 * (u * u))
+      (both d u a b) (both d u a2 b2))
+
+-- A difference of two products, where multiples of the modulus came in.
+pub difference-number : (d w u r x a b a2 b2 k : ℕ)
+    → w * u % d ≡ 1 % d
+    → r * w % d ≡ x % d
+    → x + a2 * b2 ≡ a * b + k * d
+    → (r * u % d + a2 * u % d * (b2 * u % d)) % d ≡ a * u % d * (b * u % d) % d
+difference-number d w u r x a b a2 b2 k one is parts =
+    same-add d (r * u % d) (x * (u * u)) (a2 * u % d * (b2 * u % d)) (a2 * b2 * (u * u))
+      (undone d w u r x one is) (both d u a2 b2)
+    ∙ ap (λ it. it % d) {y = a * b * (u * u) + k * (u * u) * d} (omega (ap (λ it. it * (u * u)) parts))
+    ∙ add-mul-mod_self_right (a * b * (u * u)) (k * (u * u)) d
+    ∙ sym (both d u a b)

@@ -1,0 +1,72 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the limbs of a field element stand for, and the two primes.
+--
+-- An element is held in Montgomery form: as the limbs of its number times 2^384, or
+-- times 2^256 for a scalar, modulo the prime. `number` and `scalar` undo that.
+
+from RattleGenerated.Prelude use List, [], ℕ, ◌%◌, ◌*◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌
+from RattleOwnership.References use RefValue
+from Rattle.bls12_381.types use fp-Fp, fp2-Fp2, fr-Fr
+
+-- The number that limbs of 64 bits stand for, least significant first.
+abbrev pub value : List ℕ → ℕ
+value [] = 0
+value (limb ∷ rest) = limb + 18446744073709551616 * value rest
+
+-- The prime of the base field, 0x1a0111ea…aaab, of 381 bits.
+abbrev pub p : ℕ
+p = 4002409555221667393417789825735904156556882819939007885332058136124031650490837864442687629129015664037894272559787
+
+-- The order of the groups, 0x73eda753…0001, of 255 bits, which is the prime of the scalars.
+abbrev pub q : ℕ
+q = 52435875175126190479447740508185965837690552500527637822603658699938581184513
+
+-- The inverse of 2^384 modulo `p`.
+abbrev pub unradix-p : ℕ
+unradix-p = 3231460744492646417066832100176244795738767926513225105051837195607029917124509527734802654356338138714468589979680
+
+-- The inverse of 2^256 modulo `q`.
+abbrev pub unradix-q : ℕ
+unradix-q = 12549076656233958353659347336803947287922716146853412054870763148006372261952
+
+-- The number modulo `p` that an element of the base field stands for.
+abbrev pub number : fp-Fp → ℕ
+number a = value a.field-0 * unradix-p % p
+
+-- The number modulo `q` that a scalar stands for.
+abbrev pub scalar : fr-Fr → ℕ
+scalar a = value a.field-0 * unradix-q % q
+
+-- Whether the limbs are below the prime, as those of every element are that isn't "loose".
+abbrev pub Reduced : fp-Fp → Type 0
+Reduced a = value a.field-0 < p
+
+abbrev pub ReducedScalar : fr-Fr → Type 0
+ReducedScalar a = value a.field-0 < q
+
+abbrev pub ReducedPair : fp2-Fp2 → Type 0
+ReducedPair a = (value a.c0.field-0 < p) × (value a.c1.field-0 < p)
+
+-- Whether two numbers are the same modulo `p`, or modulo `q`.
+abbrev pub Same : ℕ → ℕ → Type 0
+Same m n = m % p ≡ n % p
+
+abbrev pub SameScalar : ℕ → ℕ → Type 0
+SameScalar m n = m % q ≡ n % q
+
+-- The limbs of the element that a reference leads to.
+abbrev pub limbs : RefValue fp-Fp → List ℕ
+limbs a = a.now.field-0
+
+-- The sum of the numbers that the limbs stand for, before any reduction.
+abbrev pub total : List (RefValue fp-Fp) → ℕ
+total [] = 0
+total (a ∷ rest) = value (limbs a) + total rest
+
+-- The sum of the products of these numbers, pair by pair.
+abbrev pub products : List (RefValue fp-Fp) → List (RefValue fp-Fp) → ℕ
+products [] _ = 0
+products (_ ∷ _) [] = 0
+products (a ∷ rest) (b ∷ others) = value (limbs a) * value (limbs b) + products rest others

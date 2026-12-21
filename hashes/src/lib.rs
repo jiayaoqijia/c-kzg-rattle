@@ -1,0 +1,14 @@
+// The hash functions of the consensus layer, and the one of the execution
+// layer, which names its blocks.
+
+// Only Cargo builds this one: see the file.
+#[cfg(not(feature = "simd"))]
+mod lanes;
+pub mod sha256;
+pub mod wide;
+
+pub use sha256::{Hasher, low_word, sha256, sha256_pair};
+pub use wide::{sha256_blocks, sha256_level, sha256_pairs};
+
+#[cfg(test)]
+mod tests;

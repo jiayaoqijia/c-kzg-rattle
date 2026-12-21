@@ -1,0 +1,139 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- An array of six or four limbs, spelled out, and the number that it stands for.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, false, length, refl, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?
+from std.Path use ap
+from Rattle.bls12_381.specs use p, q, value
+
+pub spell6 : (xs : List ℕ) (v0 v1 v2 v3 v4 v5 : ℕ)
+    → length xs ≡ 6
+    → get_elem? xs 0 ≡ Some v0
+    → get_elem? xs 1 ≡ Some v1
+    → get_elem? xs 2 ≡ Some v2
+    → get_elem? xs 3 ≡ Some v3
+    → get_elem? xs 4 ≡ Some v4
+    → get_elem? xs 5 ≡ Some v5
+    → xs ≡ v0 ∷ v1 ∷ v2 ∷ v3 ∷ v4 ∷ v5 ∷ []
+spell6 [] v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+spell6 (a0 ∷ []) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+spell6 (a0 ∷ a1 ∷ []) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+spell6 (a0 ∷ a1 ∷ a2 ∷ []) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+spell6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+spell6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ a4 ∷ []) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+spell6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ a4 ∷ a5 ∷ []) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = grind_qf
+spell6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ a4 ∷ a5 ∷ x ∷ rest) v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 = absurd omega
+
+-- The number that six limbs stand for.
+abbrev pub number6 : (v0 v1 v2 v3 v4 v5 : ℕ) → ℕ
+number6 v0 v1 v2 v3 v4 v5 = value (v0 ∷ v1 ∷ v2 ∷ v3 ∷ v4 ∷ v5 ∷ [])
+
+pub value6 : (xs : List ℕ) (v0 v1 v2 v3 v4 v5 : ℕ)
+    → length xs ≡ 6
+    → get_elem? xs 0 ≡ Some v0
+    → get_elem? xs 1 ≡ Some v1
+    → get_elem? xs 2 ≡ Some v2
+    → get_elem? xs 3 ≡ Some v3
+    → get_elem? xs 4 ≡ Some v4
+    → get_elem? xs 5 ≡ Some v5
+    → value xs ≡ number6 v0 v1 v2 v3 v4 v5
+value6 xs v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5 =
+    ap value (spell6 xs v0 v1 v2 v3 v4 v5 is e0 e1 e2 e3 e4 e5)
+
+-- What limbs stand for is below the next power of 2^64.
+pub below6 : (xs : List ℕ)
+    → length xs ≡ 6
+    → ((i item : ℕ) → get_elem? xs i ≡ Some item → item < 2 ^ 64)
+    → value xs < 2 ^ 384
+below6 [] is each = absurd omega
+below6 (a0 ∷ []) is each = absurd omega
+below6 (a0 ∷ a1 ∷ []) is each = absurd omega
+below6 (a0 ∷ a1 ∷ a2 ∷ []) is each = absurd omega
+below6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) is each = absurd omega
+below6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ a4 ∷ []) is each = absurd omega
+below6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ a4 ∷ a5 ∷ []) is each =
+    omega (each 0 a0 refl, each 1 a1 refl, each 2 a2 refl, each 3 a3 refl, each 4 a4 refl, each 5 a5 refl)
+below6 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ a4 ∷ a5 ∷ x ∷ rest) is each = absurd omega
+
+pub value-cond : (first : Bool) (a b : List ℕ) → value (cond first a b) ≡ cond first (value a) (value b)
+value-cond true a b = refl
+value-cond false a b = refl
+
+-- Taking the prime off once is enough below twice the prime.
+pub reduce-number : (below : Bool) (t less : ℕ)
+    → less < 2 ^ 384
+    → less + p ≡ t + cond below (2 ^ 384) 0
+    → t < 2 * p
+    → cond below t less ≡ t % p
+reduce-number true t less small is twice = omega
+reduce-number false t less small is twice = omega
+
+pub sub-number : (below : Bool) (a b difference : ℕ)
+    → difference < 2 ^ 384
+    → difference + b ≡ a + cond below (2 ^ 384) 0
+    → a < p
+    → b < p
+    → cond below ((difference + p) % 2 ^ 384) difference ≡ (a + p - b) % p
+sub-number true a b difference small is a-below b-below = omega
+sub-number false a b difference small is a-below b-below = omega
+
+-- The same for four limbs.
+
+pub spell4 : (xs : List ℕ) (v0 v1 v2 v3 : ℕ)
+    → length xs ≡ 4
+    → get_elem? xs 0 ≡ Some v0
+    → get_elem? xs 1 ≡ Some v1
+    → get_elem? xs 2 ≡ Some v2
+    → get_elem? xs 3 ≡ Some v3
+    → xs ≡ v0 ∷ v1 ∷ v2 ∷ v3 ∷ []
+spell4 [] v0 v1 v2 v3 is e0 e1 e2 e3 = absurd omega
+spell4 (a0 ∷ []) v0 v1 v2 v3 is e0 e1 e2 e3 = absurd omega
+spell4 (a0 ∷ a1 ∷ []) v0 v1 v2 v3 is e0 e1 e2 e3 = absurd omega
+spell4 (a0 ∷ a1 ∷ a2 ∷ []) v0 v1 v2 v3 is e0 e1 e2 e3 = absurd omega
+spell4 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) v0 v1 v2 v3 is e0 e1 e2 e3 = grind_qf
+spell4 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ x ∷ rest) v0 v1 v2 v3 is e0 e1 e2 e3 = absurd omega
+
+abbrev pub number4 : (v0 v1 v2 v3 : ℕ) → ℕ
+number4 v0 v1 v2 v3 = value (v0 ∷ v1 ∷ v2 ∷ v3 ∷ [])
+
+pub value4 : (xs : List ℕ) (v0 v1 v2 v3 : ℕ)
+    → length xs ≡ 4
+    → get_elem? xs 0 ≡ Some v0
+    → get_elem? xs 1 ≡ Some v1
+    → get_elem? xs 2 ≡ Some v2
+    → get_elem? xs 3 ≡ Some v3
+    → value xs ≡ number4 v0 v1 v2 v3
+value4 xs v0 v1 v2 v3 is e0 e1 e2 e3 = ap value (spell4 xs v0 v1 v2 v3 is e0 e1 e2 e3)
+
+pub below4 : (xs : List ℕ)
+    → length xs ≡ 4
+    → ((i item : ℕ) → get_elem? xs i ≡ Some item → item < 2 ^ 64)
+    → value xs < 2 ^ 256
+below4 [] is each = absurd omega
+below4 (a0 ∷ []) is each = absurd omega
+below4 (a0 ∷ a1 ∷ []) is each = absurd omega
+below4 (a0 ∷ a1 ∷ a2 ∷ []) is each = absurd omega
+below4 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) is each = omega (each 0 a0 refl, each 1 a1 refl, each 2 a2 refl, each 3 a3 refl)
+below4 (a0 ∷ a1 ∷ a2 ∷ a3 ∷ x ∷ rest) is each = absurd omega
+
+-- And for the scalars.
+pub reduce-scalar : (below : Bool) (t less : ℕ)
+    → less < 2 ^ 256
+    → less + q ≡ t + cond below (2 ^ 256) 0
+    → t < 2 * q
+    → cond below t less ≡ t % q
+reduce-scalar true t less small is twice = omega
+reduce-scalar false t less small is twice = omega
+
+pub sub-scalar : (below : Bool) (a b difference : ℕ)
+    → difference < 2 ^ 256
+    → difference + b ≡ a + cond below (2 ^ 256) 0
+    → a < q
+    → b < q
+    → cond below ((difference + q) % 2 ^ 256) difference ≡ (a + q - b) % q
+sub-scalar true a b difference small is a-below b-below = omega
+sub-scalar false a b difference small is a-below b-below = omega

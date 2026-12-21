@@ -1,0 +1,120 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Montgomery's multiplication of scalars.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Scalars ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc
+use Rattle.bls12_381.crate.needs as needs
+from Rattle.bls12_381.crate.proofs.Limbs use value4
+from Rattle.bls12_381.crate.proofs.Rounds use
+    digit, digit-is, value-below, value-next, weight, weight-four, weight-next, weight-pos
+from Rattle.bls12_381.specs use q, value
+from RattleGenerated.Prelude use List, Some, [], length, take, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?, replicate, set, take_of_length-le
+from native.Nat use
+    add-mul-mod_self_right, le_of_mul-le-mul_right, mod-eq_of_lt, mod-mod, mul-le-mul, mul-le-mul_left, mul-mod
+from std.Option use some_inj
+from std.Path use ap, sym, ◌∙◌
+
+-- One round, on plain numbers.
+round-bound : (t w a x m : ℕ) → t * w ≡ a * x + m * q → a < q → x < w → m < w → t ≤ 2 * q
+round-bound t w a x m is in-a in-x in-m =
+    let most-a : a ≤ q = omega only in-a in
+    let most-x : x ≤ w = omega only in-x in
+    le_of_mul-le-mul_right {k = w} (omega only (is, mul-le-mul most-a most-x, in-m)) (omega only in-m)
+
+value-set-last : (xs : List ℕ) (old new : ℕ)
+    → length xs ≡ 4
+    → get_elem? xs 3 ≡ Some old
+    → value (set xs 3 new) + 2 ^ 192 * old ≡ value xs + 2 ^ 192 * new
+value-set-last [] old new is e = absurd omega
+value-set-last (a0 ∷ []) old new is e = absurd omega
+value-set-last (a0 ∷ a1 ∷ []) old new is e = absurd omega
+value-set-last (a0 ∷ a1 ∷ a2 ∷ []) old new is e = absurd omega
+value-set-last (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) old new is e = omega (some_inj.0 e)
+value-set-last (a0 ∷ a1 ∷ a2 ∷ a3 ∷ x ∷ rest) old new is e = absurd omega
+
+last-below : (xs : List ℕ) (last : ℕ) → length xs ≡ 4 → get_elem? xs 3 ≡ Some last → 2 ^ 192 * last ≤ value xs
+last-below [] last is e = absurd omega
+last-below (a0 ∷ []) last is e = absurd omega
+last-below (a0 ∷ a1 ∷ []) last is e = absurd omega
+last-below (a0 ∷ a1 ∷ a2 ∷ []) last is e = absurd omega
+last-below (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) last is e = omega (some_inj.0 e)
+last-below (a0 ∷ a1 ∷ a2 ∷ a3 ∷ x ∷ rest) last is e = absurd omega
+
+pub fr-impl-FrLimbs-for-Fr-mul-loop-i-init {𝓁} : needs.fr-impl-FrLimbs-for-Fr-mul-loop-i-init-goal {𝓁}
+unfolding replicate
+fr-impl-FrLimbs-for-Fr-mul-loop-i-init known = (omega only, λ small. (0, weight-pos 0, omega only))
+
+pub fr-impl-FrLimbs-for-Fr-mul-loop-i-preserved {𝓁} : needs.fr-impl-FrLimbs-for-Fr-mul-loop-i-preserved-goal {𝓁}
+fr-impl-FrLimbs-for-Fr-mul-loop-i-preserved known =
+    let a = value known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let w = weight i in
+    let y = known.element-b.value in
+    let s = known.wrapping_mul-scale.result in
+    let old = value known.loop-i.t in
+    let low = known.add_row4-low.result.0 in
+    let rest = known.add_row4-low.result.1 in
+    let out = known.add_row4-t.result.1 in
+    let r3 = known.element-rest-4.value in
+    let top = known.element-t.value in
+    let is-rest = value4 rest known.element-rest.value known.element-rest-2.value known.element-rest-3.value r3
+        known.add_row4-low.range-field-1-length known.element-rest.is known.element-rest-2.is
+        known.element-rest-3.is known.element-rest-4.is in
+    let next : known.i.result ≡ suc i = omega only known.i.is in
+    let clean : known.add_row4-t.result.0 ≡ 0 =
+      omega only (known.add_row4-t.ensures.value, known.add_row4-t.range-field-0,
+        known.wrapping_mul-scale.ensures.value) in
+    let t = value out + 2 ^ 192 * r3 in
+    let shifted : 2 ^ 64 * t ≡ old + a * y + q * s =
+      omega only (known.add_row4-t.ensures.value, clean, known.add_row4-low.ensures.value, is-rest) in
+    let place : weight known.i.result ≡ 2 ^ 64 * w = ap weight known.i.is ∙ weight-next i in
+    let x : value (take known.i.result b) ≡ value (take i b) + w * y =
+      ap (λ n. value (take n b)) next ∙ value-next b i ∙ ap (λ it. value (take i b) + w * it) (digit-is b i known.element-b.is) in
+    (omega only (next, known.loop-i-test.is), λ small.
+      let (m, in-m, so-far) = known.loop-i.invariant.1 small in
+      let new = m + w * s in
+      let most-s : s ≤ 2 ^ 64 - 1 = omega only known.wrapping_mul-scale.range in
+      let in-new : new < weight known.i.result = omega only (place, in-m, mul-le-mul_left w most-s) in
+      let all : t * weight known.i.result ≡ a * value (take known.i.result b) + new * q =
+        omega only (so-far, ap (λ it. t * it) place, ap (λ it. it * w) shifted, ap (λ it. a * it) x) in
+      let bound = round-bound t (weight known.i.result) a (value (take known.i.result b)) new all small
+          (value-below b known.i.result known.ranges.b-items) in-new in
+      let last : known.wrapping_add-t.result ≡ top + r3 =
+        known.wrapping_add-t.ensures.value
+        ∙ mod-eq_of_lt (omega only (bound, last-below out top known.add_row4-t.range-field-1-length known.element-t.is)) in
+      let written = value-set-last out top known.wrapping_add-t.result known.add_row4-t.range-field-1-length
+          known.element-t.is in
+      (new, in-new, ap (λ it. it * weight known.i.result) (omega only (written, last)) ∙ all))
+
+pub fr-impl-FrLimbs-for-Fr-mul-returns {𝓁} : needs.fr-impl-FrLimbs-for-Fr-mul-returns-goal {𝓁}
+fr-impl-FrLimbs-for-Fr-mul-returns known small =
+    let a = value known.args.a.now in
+    let b = known.args.b.now in
+    let t = value known.loop-i.t in
+    let r = value known.reduce.result in
+    let (inside, sums) = known.loop-i.invariant in
+    let (m, in-m, so-far) = sums small in
+    let end : known.loop-i.i ≡ 4 = omega only (inside, known.loop-i-test.is) in
+    let place : weight known.loop-i.i ≡ 2 ^ 256 = ap weight end ∙ weight-four in
+    let whole : value (take known.loop-i.i b) ≡ value b =
+      ap value (take_of_length-le b (omega only (end, known.ranges.b-length))) in
+    let in-b = value-below b known.loop-i.i known.ranges.b-items in
+    let all : t * 2 ^ 256 ≡ a * value b + m * q =
+      omega only (so-far, ap (λ it. t * it) place, ap (λ it. a * it) whole) in
+    let most-a : a ≤ q - 1 = omega only small in
+    let most-b : value b ≤ 2 ^ 256 = omega only (in-b, whole, place) in
+    let twice : t < 2 * q = omega only (all, mul-le-mul most-a most-b, in-m, place) in
+    let result : r ≡ t % q = known.reduce.ensures.value twice in
+    (omega only result,
+      ap (λ it. it * 2 ^ 256 % q) result
+      ∙ mul-mod (t % q) (2 ^ 256) q
+      ∙ ap (λ it. it * (2 ^ 256 % q) % q) (mod-mod t q)
+      ∙ sym (mul-mod t (2 ^ 256) q)
+      ∙ ap (λ it. it % q) all
+      ∙ add-mul-mod_self_right (a * value b) m q)

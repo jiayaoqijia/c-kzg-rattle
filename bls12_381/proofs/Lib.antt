@@ -1,0 +1,94 @@
+-- Copyright 2026 The bls12_381-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Nothing in this crate panics or runs forever. `Invariants.antt` has what holds in its
+-- loops, and the rest of that is automatic. The answers below are about results: what the
+-- arithmetic on limbs gives, as `src/laws.rt` states it.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.bls12_381.crate.needs use
+    fr-impl-FrLimbs-for-Fr-reduce-returns-goal, fr-impl-FrLimbs-for-Fr-sub-returns-goal,
+    fp-impl-FpLimbs-for-Fp-raw_add-returns-goal, fp-impl-FpLimbs-for-Fp-raw_sub-returns-goal, fp-impl-FpLimbs-for-Fp-reduce-returns-goal,
+    fp-impl-FpLimbs-for-Fp-sub-returns-goal
+from Rattle.bls12_381.crate.proofs.Limbs use
+    below4, below6, reduce-number, reduce-scalar, sub-number, sub-scalar, value-cond, value6
+from Rattle.bls12_381.specs use value
+from RattleGenerated.Prelude use List, cond, ℕ, ◌≡◌
+from std.Path use ap, sym, ◌∙◌
+
+pub mod Fields
+pub mod Limbs
+pub mod Numbers
+pub mod Products
+pub mod Rounds
+pub mod Rows
+pub mod Scalars
+
+pub ruleset default_tactic = (with_elements)
+
+pub fp-impl-FpLimbs-for-Fp-raw_add-returns {𝓁} : fp-impl-FpLimbs-for-Fp-raw_add-returns-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-raw_add-returns known =
+    let a = value6 known.args.a.now known.element-a.value known.element-a-2.value known.element-a-3.value
+        known.element-a-4.value known.element-a-5.value known.element-a-6.value known.ranges.a-length
+        known.element-a.is known.element-a-2.is known.element-a-3.is known.element-a-4.is known.element-a-5.is
+        known.element-a-6.is in
+    let b = value6 known.args.b.now known.element-b.value known.element-b-2.value known.element-b-3.value
+        known.element-b-4.value known.element-b-5.value known.element-b-6.value known.ranges.b-length
+        known.element-b.is known.element-b-2.is known.element-b-3.is known.element-b-4.is known.element-b-5.is
+        known.element-b-6.is in
+    grind_qf (a, b)
+
+pub fp-impl-FpLimbs-for-Fp-raw_sub-returns {𝓁} : fp-impl-FpLimbs-for-Fp-raw_sub-returns-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-raw_sub-returns known =
+    let a = value6 known.args.a.now known.element-a.value known.element-a-2.value known.element-a-3.value
+        known.element-a-4.value known.element-a-5.value known.element-a-6.value known.ranges.a-length
+        known.element-a.is known.element-a-2.is known.element-a-3.is known.element-a-4.is known.element-a-5.is
+        known.element-a-6.is in
+    let b = value6 known.args.b.now known.element-b.value known.element-b-2.value known.element-b-3.value
+        known.element-b-4.value known.element-b-5.value known.element-b-6.value known.ranges.b-length
+        known.element-b.is known.element-b-2.is known.element-b-3.is known.element-b-4.is known.element-b-5.is
+        known.element-b-6.is in
+    grind_qf (a, b)
+
+pub fp-impl-FpLimbs-for-Fp-reduce-returns {𝓁} : fp-impl-FpLimbs-for-Fp-reduce-returns-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-reduce-returns known twice =
+    let less = known.raw_sub-less.result in
+    ap value known.pick.ensures.value
+    ∙ value-cond less.1 known.args.t.now less.0
+    ∙ reduce-number less.1 (value known.args.t.now) (value less.0)
+        (below6 less.0 known.raw_sub-less.range-field-0-length known.raw_sub-less.range-field-0-items)
+        known.raw_sub-less.ensures.value twice
+
+pub fp-impl-FpLimbs-for-Fp-sub-returns {𝓁} : fp-impl-FpLimbs-for-Fp-sub-returns-goal {𝓁}
+fp-impl-FpLimbs-for-Fp-sub-returns known a-below b-below =
+    let difference = known.raw_sub-difference.result in
+    ap value known.pick.ensures.value
+    ∙ value-cond difference.1 known.raw_add.result difference.0
+    ∙ ap (λ sum. cond difference.1 sum (value difference.0)) known.raw_add.ensures.value
+    ∙ sub-number difference.1 (value known.args.a.now) (value known.args.b.now) (value difference.0)
+        (below6 difference.0 known.raw_sub-difference.range-field-0-length
+          known.raw_sub-difference.range-field-0-items)
+        known.raw_sub-difference.ensures.value a-below b-below
+
+pub fr-impl-FrLimbs-for-Fr-reduce-returns {𝓁} : fr-impl-FrLimbs-for-Fr-reduce-returns-goal {𝓁}
+fr-impl-FrLimbs-for-Fr-reduce-returns known twice =
+    let less = known.raw_sub-less.result in
+    ap value known.pick.ensures.value
+    ∙ value-cond less.1 known.args.t.now less.0
+    ∙ reduce-scalar less.1 (value known.args.t.now) (value less.0)
+        (below4 less.0 known.raw_sub-less.range-field-0-length known.raw_sub-less.range-field-0-items)
+        known.raw_sub-less.ensures.value twice
+
+pub fr-impl-FrLimbs-for-Fr-sub-returns {𝓁} : fr-impl-FrLimbs-for-Fr-sub-returns-goal {𝓁}
+fr-impl-FrLimbs-for-Fr-sub-returns known a-below b-below =
+    let difference = known.raw_sub-difference.result in
+    ap value known.pick.ensures.value
+    ∙ value-cond difference.1 known.raw_add.result difference.0
+    ∙ ap (λ sum. cond difference.1 sum (value difference.0)) known.raw_add.ensures.value
+    ∙ sub-scalar difference.1 (value known.args.a.now) (value known.args.b.now) (value difference.0)
+        (below4 difference.0 known.raw_sub-difference.range-field-0-length
+          known.raw_sub-difference.range-field-0-items)
+        known.raw_sub-difference.ensures.value a-below b-below
